@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mapa 5.7 — Mapa de Recursos Hídricos</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <link rel="stylesheet" href="css/mapa.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+<div id="app"></div>
+<script src="js/mapa-lib.js"></script>
+<script>
+initMapa({
+  numero:"5.7",
+  titulo:"Mapa de Recursos Hídricos",
+  escala:"1:200.000",
+  revisao:"00",
+  folha:"01",
+  pdfFile:"Mapa_5.7_BR259ES_Prospecao_Espeleo_Rec_Hidricos.pdf",
+  mainLayer:null,
+  layers:[
+  {
+  id:"uf",
+  on:true
+},
+  {
+  id:"municipios",
+  on:true
+},
+  {
+  id:"buffer10",
+  on:true
+},
+  {
+  id:"massa",
+  on:true
+},
+  {
+  id:"hidro",
+  on:true
+},
+  {
+  id:"eixo",
+  on:true
+},
+  {
+  id:"km",
+  on:true
+},
+  {
+  id:"cavidades",
+  on:true
+},
+  {
+  id:"morcego",
+  on:true
+}
+]
+});
+</script>
+</body>
+</html>

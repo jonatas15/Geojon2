@@ -1,0 +1,1045 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BR-259/ES — Prospecção Espeleológica</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --navy:   #0D2B55;
+      --blue:   #1A4D8F;
+      --red:    #C0152A;
+      --orange: #E8750A;
+      --gold:   #D4A017;
+      --bg:     #EEF1F6;
+      --white:  #FFFFFF;
+      --card:   #FFFFFF;
+      --text:   #1C2833;
+      --muted:  #6B7A8D;
+      --border: #D5DCE8;
+      --shadow: 0 2px 10px rgba(13,43,85,.10);
+      --r:      8px;
+
+      /* potential palette */
+      --p-muito-alto:   #6B0F0F;
+      --p-alto:         #C44A00;
+      --p-medio:        #C79B00;
+      --p-baixo:        #4A7C3F;
+      --p-improvavel:   #3A7BAD;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+    }
+
+    /* ── HEADER ───────────────────────────────────────────── */
+    .header {
+      background: var(--navy);
+      color: #fff;
+      position: sticky; top: 0; z-index: 900;
+      box-shadow: 0 2px 14px rgba(0,0,0,.25);
+    }
+    .header-top {
+      display: flex; align-items: center; gap: 16px;
+      padding: 10px 24px;
+    }
+    .logobadge {
+      font-size: 13px; font-weight: 800; letter-spacing: 1.2px;
+      padding: 5px 11px; border-radius: 4px; white-space: nowrap;
+    }
+    .logobadge-dnit  { background: #fff; color: var(--navy); }
+    .logobadge-prosul{ background: var(--red); color: #fff; }
+    .header-center { flex: 1; text-align: center; min-width: 0; }
+    .header-center h1 { font-size: 15px; font-weight: 700; letter-spacing: .4px; }
+    .header-center p  { font-size: 11px; opacity: .75; margin-top: 2px; }
+    .header-meta {
+      font-size: 11px; opacity: .7; text-align: right;
+      line-height: 1.6; white-space: nowrap;
+    }
+
+    .nav {
+      display: flex; overflow-x: auto;
+      background: rgba(0,0,0,.22);
+      border-top: 1px solid rgba(255,255,255,.08);
+    }
+    .nav-btn {
+      padding: 9px 22px; background: none; border: none;
+      border-bottom: 3px solid transparent;
+      color: rgba(255,255,255,.65); cursor: pointer;
+      font-size: 12px; font-weight: 600; letter-spacing: .6px;
+      text-transform: uppercase; white-space: nowrap;
+      transition: color .18s, border-color .18s, background .18s;
+    }
+    .nav-btn:hover  { color: #fff; background: rgba(255,255,255,.06); }
+    .nav-btn.active { color: #fff; border-bottom-color: var(--orange); background: rgba(255,255,255,.08); }
+
+    /* ── LAYOUT ───────────────────────────────────────────── */
+    .main   { max-width: 1440px; margin: 0 auto; padding: 24px; }
+    .section{ display: none; animation: fadeIn .25s ease; }
+    .section.active { display: block; }
+    @keyframes fadeIn { from { opacity:0; transform:translateY(6px) } to { opacity:1; transform:none } }
+
+    /* ── KPI CARDS ────────────────────────────────────────── */
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 14px; margin-bottom: 22px;
+    }
+    .kpi {
+      background: var(--card); border-radius: var(--r);
+      box-shadow: var(--shadow); padding: 18px 20px;
+      border-top: 4px solid var(--orange);
+      transition: transform .18s;
+    }
+    .kpi:hover { transform: translateY(-3px); }
+    .kpi.blue  { border-top-color: var(--blue); }
+    .kpi.red   { border-top-color: var(--red); }
+    .kpi.green { border-top-color: #27AE60; }
+    .kpi.navy  { border-top-color: var(--navy); }
+    .kpi-value { font-size: 30px; font-weight: 800; color: var(--navy); line-height: 1; }
+    .kpi-unit  { font-size: 13px; color: var(--muted); font-weight: 500; }
+    .kpi-label { font-size: 11px; color: var(--muted); margin-top: 5px;
+                 text-transform: uppercase; letter-spacing: .5px; }
+
+    /* ── CARDS ────────────────────────────────────────────── */
+    .card {
+      background: var(--card); border-radius: var(--r);
+      box-shadow: var(--shadow); overflow: hidden;
+    }
+    .card-header {
+      padding: 12px 18px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .card-header h3 {
+      font-size: 12px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .6px; color: var(--navy);
+    }
+    .card-body { padding: 16px; }
+
+    /* ── GRID LAYOUTS ─────────────────────────────────────── */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 20px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 18px; margin-bottom: 20px; }
+    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+    @media (max-width: 1100px){ .grid-3 { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 700px) { .grid-3 { grid-template-columns: 1fr; } }
+
+    /* ── LEAFLET MAP ──────────────────────────────────────── */
+    #map-overview { height: 380px; }
+    #map-full     { height: calc(100vh - 148px); border-radius: var(--r); }
+
+    .map-legend {
+      background: rgba(255,255,255,.96); border-radius: 6px;
+      padding: 10px 12px; box-shadow: var(--shadow);
+      font-size: 12px; line-height: 2;
+    }
+    .map-legend h4 { font-size: 11px; text-transform: uppercase; letter-spacing: .5px;
+                     color: var(--navy); margin-bottom: 4px; }
+    .leg-item { display: flex; align-items: center; gap: 8px; }
+    .leg-dot  { width:12px; height:12px; border-radius:50%; flex-shrink:0; }
+    .leg-line { width:22px; height:4px;  border-radius:2px; flex-shrink:0; }
+    .leg-box  { width:18px; height:12px; border-radius:2px; flex-shrink:0;
+                border:1px solid rgba(0,0,0,.2); }
+
+    /* ── CHART ────────────────────────────────────────────── */
+    .chart-wrap { padding: 16px; height: 360px; position: relative; }
+
+    /* ── INFO GRID ────────────────────────────────────────── */
+    .info-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .info-table tr:not(:last-child) td { border-bottom: 1px solid var(--border); }
+    .info-table td { padding: 9px 14px; }
+    .info-table td:first-child {
+      font-size: 11px; text-transform: uppercase; letter-spacing: .5px;
+      color: var(--muted); font-weight: 600; width: 42%; white-space: nowrap;
+    }
+    .info-table td:last-child { font-weight: 600; color: var(--text); }
+
+    /* ── BADGES ───────────────────────────────────────────── */
+    .badge {
+      display: inline-block; padding: 2px 9px; border-radius: 12px;
+      font-size: 11px; font-weight: 700; letter-spacing: .3px;
+    }
+    .b-muito-alto  { background: var(--p-muito-alto); color:#fff; }
+    .b-alto        { background: var(--p-alto);       color:#fff; }
+    .b-medio       { background: var(--p-medio);      color:#fff; }
+    .b-baixo       { background: var(--p-baixo);      color:#fff; }
+    .b-improvavel  { background: var(--p-improvavel); color:#fff; }
+
+    /* ── CAVITIES TABLE ───────────────────────────────────── */
+    .data-table { width:100%; border-collapse:collapse; font-size:13px; }
+    .data-table th {
+      background: var(--navy); color: #fff;
+      padding: 10px 14px; text-align:left;
+      font-size:11px; text-transform:uppercase; letter-spacing:.5px;
+    }
+    .data-table th:first-child { border-radius: 4px 0 0 0; }
+    .data-table th:last-child  { border-radius: 0 4px 0 0; }
+    .data-table td { padding: 10px 14px; border-bottom: 1px solid var(--border); }
+    .data-table tr:last-child td { border-bottom: none; }
+    .data-table tr:hover td { background: #F0F4FF; }
+
+    /* ── MAPS GALLERY ─────────────────────────────────────── */
+    .filter-bar { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:18px; }
+    .filter-btn {
+      padding: 6px 16px; border-radius: 20px;
+      border: 1.5px solid var(--border);
+      background: #fff; cursor: pointer;
+      font-size: 12px; font-weight: 600;
+      transition: all .18s;
+    }
+    .filter-btn:hover  { border-color: var(--blue); color: var(--blue); }
+    .filter-btn.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+
+    .maps-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 16px;
+    }
+    .map-card {
+      background: var(--card); border-radius: var(--r);
+      box-shadow: var(--shadow); overflow: hidden;
+      transition: transform .2s, box-shadow .2s;
+      cursor: pointer;
+    }
+    .map-card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 10px 28px rgba(13,43,85,.18);
+    }
+    .map-thumb {
+      height: 150px; display:flex; align-items:center; justify-content:center;
+      font-size: 42px; position: relative; overflow: hidden;
+    }
+    .map-thumb::after {
+      content: ''; position:absolute; inset:0;
+      background: linear-gradient(to bottom, transparent 50%, rgba(0,0,0,.3));
+    }
+    .map-card-body { padding: 14px; }
+    .map-num   { font-size:11px; font-weight:700; color:var(--muted);
+                 text-transform:uppercase; letter-spacing:.8px; }
+    .map-title { font-size:14px; font-weight:700; color:var(--text); margin:4px 0 6px; }
+    .map-desc  { font-size:12px; color:var(--muted); line-height:1.55; }
+    .map-footer{ display:flex; align-items:center; justify-content:space-between;
+                 margin-top:12px; padding-top:10px; border-top:1px solid var(--border); }
+    .map-scale { font-size:11px; color:var(--muted); }
+    .map-link  {
+      display:inline-flex; align-items:center; gap:5px;
+      padding: 5px 12px; background: var(--navy); color:#fff;
+      text-decoration:none; border-radius:4px;
+      font-size:12px; font-weight:600;
+      transition: background .18s;
+    }
+    .map-link:hover { background: var(--blue); }
+    .map-link svg { width:12px; height:12px; }
+
+    /* ── POTENTIAL BAR ────────────────────────────────────── */
+    .pot-bar {
+      display: flex; height: 16px; border-radius: 8px;
+      overflow: hidden; margin: 10px 0;
+    }
+    .pot-seg { transition: flex .4s; position: relative; }
+    .pot-seg:hover::after {
+      content: attr(data-label);
+      position: absolute; bottom: 120%; left: 50%; transform: translateX(-50%);
+      background: #333; color:#fff; padding: 3px 8px; border-radius: 4px;
+      font-size:11px; white-space: nowrap; z-index:10;
+    }
+
+    /* ── MAP CONTROLS SIDEBAR ─────────────────────────────── */
+    .map-layout {
+      display: grid; grid-template-columns: 260px 1fr; gap: 14px;
+    }
+    @media (max-width: 800px) {
+      .map-layout { grid-template-columns: 1fr; }
+      #map-full   { height: 450px; }
+    }
+    .map-sidebar {
+      display: flex; flex-direction: column; gap: 14px;
+    }
+    .layer-control label {
+      display: flex; align-items: center; gap: 8px;
+      padding: 7px 0; cursor: pointer; font-size: 13px;
+      border-bottom: 1px solid var(--border);
+    }
+    .layer-control label:last-child { border-bottom: none; }
+    .layer-control input[type=checkbox] { accent-color: var(--navy); width:15px; height:15px; }
+
+    /* ── POTENTIAL CHART SECTION ──────────────────────────── */
+    .pot-section { margin-bottom: 24px; }
+    .section-label {
+      font-size: 18px; font-weight: 800; color: var(--navy);
+      margin-bottom: 4px;
+    }
+    .section-sub { font-size: 13px; color: var(--muted); margin-bottom: 16px; }
+
+    /* ── FOOTER ───────────────────────────────────────────── */
+    .footer {
+      background: var(--navy); color: rgba(255,255,255,.65);
+      text-align: center; padding: 18px 24px; margin-top: 40px;
+      font-size: 11px; line-height: 2;
+    }
+    .footer a { color: rgba(255,255,255,.85); }
+    .footer strong { color: rgba(255,255,255,.9); }
+
+    /* ── RESPONSIVE ───────────────────────────────────────── */
+    @media (max-width: 600px) {
+      .main { padding: 14px; }
+      .header-top { padding: 8px 14px; }
+      .header-meta { display: none; }
+      .kpi-value { font-size: 24px; }
+      .nav-btn { padding: 8px 14px; font-size: 11px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── HEADER ──────────────────────────────────────────────────── -->
+<header class="header">
+  <div class="header-top">
+    <span class="logobadge logobadge-dnit">DNIT</span>
+    <div class="header-center">
+      <h1>BR-259/ES — Relatório de Prospecção Espeleológica</h1>
+      <p>Obras de Adequação de Capacidade com Duplicação e Restauração · km 0,0 ao km 106,3</p>
+    </div>
+    <span class="logobadge logobadge-prosul">PROSUL</span>
+    <div class="header-meta">
+      Abril 2026<br>
+      SIRGAS 2000 / UTM 24S
+    </div>
+  </div>
+  <nav class="nav">
+    <button class="nav-btn active" onclick="showTab('overview',this)">Visão Geral</button>
+    <button class="nav-btn" onclick="showTab('maps',this)">Mapas Temáticos</button>
+    <button class="nav-btn" onclick="showTab('viewer',this)">Mapa Interativo</button>
+    <a href="docs.html" style="margin-left:auto; padding:9px 22px; color:rgba(255,255,255,.6);
+       font-size:12px; font-weight:600; letter-spacing:.6px; text-transform:uppercase;
+       text-decoration:none; display:flex; align-items:center; gap:5px; transition:color .18s;"
+       onmouseover="this.style.color='#fff'" onmouseout="this.style.color='rgba(255,255,255,.6)'">
+      Documentação ↗
+    </a>
+  </nav>
+</header>
+
+<!-- ── MAIN ────────────────────────────────────────────────────── -->
+<main class="main">
+
+  <!-- ══ VISÃO GERAL ══════════════════════════════════════════ -->
+  <section id="sec-overview" class="section active">
+
+    <!-- KPIs -->
+    <div class="kpi-row">
+      <div class="kpi navy">
+        <div class="kpi-value">106,3</div>
+        <div class="kpi-unit">km</div>
+        <div class="kpi-label">Extensão do Trecho</div>
+      </div>
+      <div class="kpi blue">
+        <div class="kpi-value">5</div>
+        <div class="kpi-unit">municípios</div>
+        <div class="kpi-label">Área de Influência</div>
+      </div>
+      <div class="kpi red">
+        <div class="kpi-value">4</div>
+        <div class="kpi-unit">cavidades</div>
+        <div class="kpi-label">Mapeadas no APE</div>
+      </div>
+      <div class="kpi green">
+        <div class="kpi-value">250</div>
+        <div class="kpi-unit">m (cada lado)</div>
+        <div class="kpi-label">Largura do APE</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-value">13</div>
+        <div class="kpi-unit">mapas</div>
+        <div class="kpi-label">Produtos Cartográficos</div>
+      </div>
+    </div>
+
+    <!-- Mapa + Gráfico -->
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header">
+          <h3>Localização do Trecho</h3>
+          <span style="font-size:11px;color:var(--muted);">Escala ref.: 1:200.000</span>
+        </div>
+        <div id="map-overview"></div>
+        <div class="card-body" style="padding:10px 16px; border-top:1px solid var(--border);">
+          <div style="display:flex; gap:16px; flex-wrap:wrap;">
+            <div class="leg-item"><div class="leg-line" style="background:var(--red)"></div> BR-259/ES</div>
+            <div class="leg-item"><div class="leg-dot" style="background:var(--gold)"></div> Cavidade Natural</div>
+            <div class="leg-item"><div class="leg-dot" style="background:var(--blue)"></div> Sede Municipal</div>
+            <div class="leg-item"><div class="leg-dot" style="background:var(--navy);border:2px solid var(--orange)"></div> km Inicial/Final</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3>Potencial Espeleológico — APE Revisado</h3>
+          <span style="font-size:11px;color:var(--muted);">Distribuição por classe</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="chart-potential"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Informações do projeto + tabela de cavidades -->
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header"><h3>Dados do Projeto</h3></div>
+        <div class="card-body" style="padding:0;">
+          <table class="info-table">
+            <tr><td>Empreendimento</td><td>Duplicação e Restauração BR-259/ES</td></tr>
+            <tr><td>Trecho</td><td>km 0,0 (João Nena) → km 106,3 (Baixo Guandu)</td></tr>
+            <tr><td>Estados</td><td>Espírito Santo / Minas Gerais (limite)</td></tr>
+            <tr><td>Municípios</td><td>Ibiraçu · João Nena · Colatina · Baixo Guandu · Aimorés (MG)</td></tr>
+            <tr><td>Contratante</td><td>DNIT – Dept. Nac. de Infraestrutura de Transportes</td></tr>
+            <tr><td>Executor</td><td>PROSUL – Projetos, Supervisão e Planejamento</td></tr>
+            <tr><td>Responsável Técnico</td><td>M.P.R.</td></tr>
+            <tr><td>Data do Estudo</td><td>Abril 2026</td></tr>
+            <tr><td>Datum / Fuso</td><td>SIRGAS 2000 / UTM Fuso 24S</td></tr>
+            <tr><td>APE (buffer)</td><td>250 m — cada lado da faixa de domínio</td></tr>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h3>Cavidades Naturais Identificadas</h3></div>
+        <div class="card-body" style="padding:0;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Cavidade</th>
+                <th>Tipo de Rocha</th>
+                <th>Potencial</th>
+                <th>Posição</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Gruta Casa Branca</strong></td>
+                <td>Granitóide</td>
+                <td><span class="badge b-muito-alto">Muito Alto</span></td>
+                <td>~km 60</td>
+              </tr>
+              <tr>
+                <td><strong>Gruta da Represa</strong></td>
+                <td>Granitóide</td>
+                <td><span class="badge b-alto">Alto</span></td>
+                <td>~km 43</td>
+              </tr>
+              <tr>
+                <td><strong>Abrigo C2</strong></td>
+                <td>Granitóide + Carbonática</td>
+                <td><span class="badge b-muito-alto">Muito Alto</span></td>
+                <td>~km 8</td>
+              </tr>
+              <tr>
+                <td><strong>Gruta do Morcego</strong></td>
+                <td>Granitóide + Carbonática</td>
+                <td><span class="badge b-muito-alto">Muito Alto</span></td>
+                <td>~km 3</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Potencial por segmento -->
+    <div class="card pot-section">
+      <div class="card-header">
+        <h3>Perfil de Potencial ao Longo do Corredor</h3>
+        <span style="font-size:11px;color:var(--muted);">km 0,0 → km 106,3 · APE revisado (Mapa 5.10)</span>
+      </div>
+      <div class="card-body">
+        <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--muted); margin-bottom:4px;">
+          <span>km 0</span><span>km 20</span><span>km 40</span><span>km 60</span><span>km 80</span><span>km 106,3</span>
+        </div>
+        <div class="pot-bar" id="pot-bar"></div>
+        <div style="display:flex; flex-wrap:wrap; gap:14px; margin-top:12px;">
+          <div class="leg-item"><div class="leg-box" style="background:var(--p-muito-alto)"></div> Muito Alto</div>
+          <div class="leg-item"><div class="leg-box" style="background:var(--p-alto)"></div> Alto</div>
+          <div class="leg-item"><div class="leg-box" style="background:var(--p-medio)"></div> Médio</div>
+          <div class="leg-item"><div class="leg-box" style="background:var(--p-baixo)"></div> Baixo</div>
+          <div class="leg-item"><div class="leg-box" style="background:var(--p-improvavel)"></div> Ocorrência Improvável</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Gráfico de barras por segmento -->
+    <div class="card">
+      <div class="card-header">
+        <h3>Potencial por Segmento do Trecho (km)</h3>
+        <span style="font-size:11px;color:var(--muted);">Comprimento aproximado em cada classe</span>
+      </div>
+      <div style="padding:16px; height:320px;">
+        <canvas id="chart-segment"></canvas>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- ══ MAPAS TEMÁTICOS ══════════════════════════════════════ -->
+  <section id="sec-maps" class="section">
+
+    <div class="section-label">Mapas Temáticos</div>
+    <div class="section-sub">13 produtos cartográficos · Datum SIRGAS 2000 / UTM Fuso 24S · Abril 2026</div>
+
+    <div class="filter-bar">
+      <button class="filter-btn active" onclick="filterMaps('all', this)">Todos</button>
+      <button class="filter-btn" onclick="filterMaps('localizacao', this)">Localização</button>
+      <button class="filter-btn" onclick="filterMaps('diagnostico', this)">Diagnóstico Ambiental</button>
+      <button class="filter-btn" onclick="filterMaps('resultado', this)">Resultados</button>
+    </div>
+
+    <div class="maps-grid" id="maps-grid"></div>
+
+  </section>
+
+  <!-- ══ MAPA INTERATIVO ══════════════════════════════════════ -->
+  <section id="sec-viewer" class="section">
+
+    <div class="section-label" style="margin-bottom:14px;">Mapa Interativo</div>
+
+    <div class="map-layout">
+      <!-- Sidebar -->
+      <div class="map-sidebar">
+
+        <div class="card">
+          <div class="card-header"><h3>Camadas</h3></div>
+          <div class="card-body layer-control" id="layer-controls">
+            <label><input type="checkbox" id="lyr-route" checked onchange="toggleLayer('route',this.checked)"> Eixo BR-259/ES</label>
+            <label><input type="checkbox" id="lyr-ape" checked onchange="toggleLayer('ape',this.checked)"> APE — 250 m</label>
+            <label><input type="checkbox" id="lyr-buffer" checked onchange="toggleLayer('buffer',this.checked)"> Área de Estudo 10 km</label>
+            <label><input type="checkbox" id="lyr-caves" checked onchange="toggleLayer('caves',this.checked)"> Cavidades Naturais</label>
+            <label><input type="checkbox" id="lyr-cities" checked onchange="toggleLayer('cities',this.checked)"> Sedes Municipais</label>
+            <label><input type="checkbox" id="lyr-km" checked onchange="toggleLayer('km',this.checked)"> km Inicial/Final</label>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h3>Legenda — Potencial</h3></div>
+          <div class="card-body">
+            <div class="leg-item" style="margin-bottom:6px;"><div class="leg-box" style="background:var(--p-muito-alto)"></div> Muito Alto</div>
+            <div class="leg-item" style="margin-bottom:6px;"><div class="leg-box" style="background:var(--p-alto)"></div> Alto</div>
+            <div class="leg-item" style="margin-bottom:6px;"><div class="leg-box" style="background:var(--p-medio)"></div> Médio</div>
+            <div class="leg-item" style="margin-bottom:6px;"><div class="leg-box" style="background:var(--p-baixo)"></div> Baixo</div>
+            <div class="leg-item"><div class="leg-box" style="background:var(--p-improvavel)"></div> Ocorrência Improvável</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h3>Referência</h3></div>
+          <div class="card-body" style="font-size:12px; color:var(--muted); line-height:1.8;">
+            <strong style="color:var(--text);">Km 0,0</strong> — João Nena / Ibiraçu<br>
+            <strong style="color:var(--text);">Km 106,3</strong> — Baixo Guandu / Aimorés<br>
+            <hr style="border:none;border-top:1px solid var(--border);margin:8px 0;">
+            Projeção: UTM Fuso 24S<br>
+            Datum: SIRGAS 2000<br>
+            Escala ref.: 1:200.000
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Map -->
+      <div class="card" style="overflow:hidden;">
+        <div id="map-full"></div>
+      </div>
+    </div>
+
+  </section>
+
+</main>
+
+<!-- ── FOOTER ──────────────────────────────────────────────────── -->
+<footer class="footer">
+  <strong>DNIT</strong> — Departamento Nacional de Infraestrutura de Transportes &nbsp;·&nbsp;
+  <strong>PROSUL</strong> — Projetos, Supervisão e Planejamento &nbsp;·&nbsp;
+  Relatório de Prospecção Espeleológica BR-259/ES · Abril 2026<br>
+  Base cartográfica: IBGE · DSG · DNIT · ANAC · ANA · IEMA · ICMBio / CECAV / CANIE · MapBiomas 2023<br>
+  <a href="docs.html">Documentação Técnica</a>
+</footer>
+
+<!-- ── SCRIPTS ──────────────────────────────────────────────────── -->
+<script>
+/* ── TABS ───────────────────────────────────────────────────── */
+function showTab(id, btn) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('sec-' + id).classList.add('active');
+  btn.classList.add('active');
+  if (id === 'viewer' && !mapFullInit) initMapFull();
+}
+
+/* ── DATA ───────────────────────────────────────────────────── */
+const ROUTE = [
+  [-19.830, -40.120], [-19.822, -40.175], [-19.810, -40.235],
+  [-19.795, -40.295], [-19.775, -40.355], [-19.748, -40.415],
+  [-19.713, -40.468], [-19.672, -40.520], [-19.634, -40.566],
+  [-19.590, -40.597], [-19.554, -40.625], [-19.540, -40.631],
+  [-19.536, -40.710], [-19.532, -40.800], [-19.527, -40.890],
+  [-19.522, -40.972], [-19.519, -41.012], [-19.510, -41.075],
+];
+
+const CAVES = [
+  { name: "Gruta do Morcego",  lat: -19.820, lng: -40.175, potential: "Muito Alto", rock: "Granitóide + Carbonática", km: "~km 3" },
+  { name: "Abrigo C2",         lat: -19.813, lng: -40.240, potential: "Muito Alto", rock: "Granitóide + Carbonática", km: "~km 8" },
+  { name: "Gruta da Represa",  lat: -19.768, lng: -40.762, potential: "Alto",       rock: "Granitóide",              km: "~km 43" },
+  { name: "Gruta Casa Branca", lat: -19.610, lng: -40.982, potential: "Muito Alto", rock: "Granitóide",              km: "~km 60" },
+];
+
+const CITIES = [
+  { name: "João Nena",      lat: -19.830, lng: -40.120, type: "km",   label: "km 0,0" },
+  { name: "Ibiraçu",        lat: -19.833, lng: -40.387, type: "city", label: "Ibiraçu" },
+  { name: "Colatina",       lat: -19.540, lng: -40.631, type: "city", label: "Colatina" },
+  { name: "Baixo Guandu",   lat: -19.520, lng: -41.012, type: "city", label: "Baixo Guandu" },
+  { name: "Aimorés (MG)",   lat: -19.510, lng: -41.075, type: "km",   label: "km 106,3" },
+];
+
+const POTENTIAL_COLOR = {
+  "Muito Alto": "#6B0F0F", "Alto": "#C44A00",
+  "Médio": "#C79B00", "Baixo": "#4A7C3F", "Ocorrência Improvável": "#3A7BAD"
+};
+
+/* ── MAP OVERVIEW (Tab 1) ───────────────────────────────────── */
+(function initMapOverview() {
+  const map = L.map('map-overview', { zoomControl: true, scrollWheelZoom: false })
+    .setView([-19.66, -40.60], 9);
+
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap contributors', maxZoom: 18
+  }).addTo(map);
+
+  // Route
+  L.polyline(ROUTE, { color: '#C0152A', weight: 3.5, opacity: .9 }).addTo(map);
+
+  // APE band (thick line approximation)
+  L.polyline(ROUTE, { color: '#F07E24', weight: 8, opacity: .25 }).addTo(map);
+
+  // Study area circles (10 km buffer approximation)
+  [[ROUTE[0][0], ROUTE[0][1]], [ROUTE[ROUTE.length-1][0], ROUTE[ROUTE.length-1][1]]].forEach(c => {
+    L.circle(c, { radius: 10000, color:'#C0152A', weight:1.5,
+                  fillColor:'#E87D3E', fillOpacity:.07, dashArray:'6,4' }).addTo(map);
+  });
+
+  // Caves
+  const caveIcon = L.divIcon({
+    html: '<div style="font-size:18px;filter:drop-shadow(0 1px 3px rgba(0,0,0,.5))">⬆</div>',
+    className:'', iconAnchor:[9,18]
+  });
+  CAVES.forEach(c => {
+    L.marker([c.lat, c.lng], { icon: caveIcon })
+      .bindPopup(`<strong>${c.name}</strong><br>Potencial: ${c.potential}<br>Rocha: ${c.rock}<br>${c.km}`)
+      .addTo(map);
+  });
+
+  // Cities
+  CITIES.forEach(c => {
+    const isKm = c.type === 'km';
+    const icon = L.divIcon({
+      html: `<div style="
+        width:${isKm?14:10}px; height:${isKm?14:10}px; border-radius:50%;
+        background:${isKm?'#0D2B55':'#1A4D8F'};
+        border:2px solid ${isKm?'#E8750A':'#fff'};
+        box-shadow:0 1px 4px rgba(0,0,0,.4);
+      "></div>`,
+      className:'', iconAnchor:[7,7]
+    });
+    L.marker([c.lat, c.lng], { icon })
+      .bindTooltip(c.label, { permanent: true, direction:'top',
+        className:'leaflet-tooltip', offset:[0,-8] })
+      .addTo(map);
+  });
+})();
+
+/* ── CHART: POTENTIAL DONUT ─────────────────────────────────── */
+(function initChartPotential() {
+  const ctx = document.getElementById('chart-potential').getContext('2d');
+  new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: ['Muito Alto', 'Alto', 'Médio', 'Baixo', 'Ocorrência Improvável'],
+      datasets: [{
+        data: [39, 33, 16, 8, 4],
+        backgroundColor: ['#6B0F0F','#C44A00','#C79B00','#4A7C3F','#3A7BAD'],
+        borderWidth: 2, borderColor: '#fff',
+        hoverOffset: 8
+      }]
+    },
+    options: {
+      cutout: '62%',
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          position: 'bottom',
+          labels: { font: { size: 12 }, padding: 14, boxWidth: 14 }
+        },
+        tooltip: {
+          callbacks: {
+            label: ctx => ` ${ctx.label}: ${ctx.parsed}% do APE`
+          }
+        }
+      }
+    }
+  });
+})();
+
+/* ── POTENTIAL BAR (corridor profile) ──────────────────────── */
+(function initPotBar() {
+  // Segments: [potential, length_km]
+  const segs = [
+    ["Muito Alto", 6], ["Alto", 8], ["Médio", 4],
+    ["Ocorrência Improvável", 12], ["Alto", 6], ["Muito Alto", 10],
+    ["Alto", 5], ["Ocorrência Improvável", 8], ["Muito Alto", 8],
+    ["Alto", 4], ["Muito Alto", 18], ["Alto", 8], ["Médio", 9.3]
+  ];
+  const total = segs.reduce((s,x) => s + x[1], 0);
+  const bar = document.getElementById('pot-bar');
+  segs.forEach(([p, km]) => {
+    const seg = document.createElement('div');
+    seg.className = 'pot-seg';
+    seg.style.flex = km / total;
+    seg.style.background = POTENTIAL_COLOR[p];
+    seg.setAttribute('data-label', `${p} · ${km} km`);
+    bar.appendChild(seg);
+  });
+})();
+
+/* ── CHART: SEGMENT BAR ─────────────────────────────────────── */
+(function initChartSegment() {
+  const ctx = document.getElementById('chart-segment').getContext('2d');
+  new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: ['Muito Alto', 'Alto', 'Médio', 'Baixo', 'Ocorr. Improvável'],
+      datasets: [{
+        label: 'Comprimento (km)',
+        data: [42, 31, 13.3, 8, 12],
+        backgroundColor: ['#6B0F0F','#C44A00','#C79B00','#4A7C3F','#3A7BAD'],
+        borderRadius: 5, borderWidth: 0
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      indexAxis: 'y',
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: { label: c => ` ${c.parsed.x.toFixed(1)} km` }
+        }
+      },
+      scales: {
+        x: {
+          title: { display: true, text: 'Comprimento (km)', font: { size: 12 } },
+          grid: { color: '#E8EDF3' }
+        },
+        y: { grid: { display: false } }
+      }
+    }
+  });
+})();
+
+/* ── MAPS DATA ──────────────────────────────────────────────── */
+const MAPS = [
+  {
+    num: "3.1", title: "Mapa de Localização",
+    desc: "Visão geral do trecho BR-259/ES e área de estudo com raio de 10 km a partir dos extremos.",
+    scale: "1:200.000", date: "Abr 2026",
+    category: "localizacao",
+    color: "linear-gradient(135deg,#0D2B55,#1A4D8F)",
+    icon: "🗺️",
+    file: "Mapa_3.1_BR259ES_Prospeccao_Espeleo_Localizacao.pdf",
+    interactive: "mapa_3.1.html"
+  },
+  {
+    num: "5.1", title: "Potencial Espeleológico",
+    desc: "Distribuição do potencial espeleológico na área de estudo (10 km) em 4 classes: Muito Alto a Improvável.",
+    scale: "1:200.000", date: "Abr 2026",
+    category: "diagnostico",
+    color: "linear-gradient(135deg,#6B0F0F,#C44A00)",
+    icon: "🗻",
+    file: "Mapa_5.1_BR259ES_Prospecacao_Espeleo_Potencial.pdf",
+    interactive: "mapa_5.1.html"
+  },
+  {
+    num: "5.2", title: "Áreas de Ocorrência de Cavidades",
+    desc: "Rochas predispostas à formação de cavidades: granitóides e carbonáticas, com cadastro CANIE/ICMBio.",
+    scale: "1:200.000", date: "Abr 2026",
+    category: "diagnostico",
+    color: "linear-gradient(135deg,#6B3A2A,#9B5A3A)",
+    icon: "🕳️",
+    file: "Mapa_5.2_BR259ES_Prospeccao_Espeleo_ocorrencia.pdf",
+    interactive: "mapa_5.2.html"
+  },
+  {
+    num: "5.3", title: "Mapa Geológico",
+    desc: "Unidades litológicas detalhadas (~25 unidades) e estruturas geológicas: falhas, fraturas e lineamentos.",
+    scale: "1:200.000", date: "Abr 2026",
+    category: "diagnostico",
+    color: "linear-gradient(135deg,#3A2E6E,#7B4A9B)",
+    icon: "🪨",
+    file: "Mapa_5.3_BR259ES_Prospeccao_Espeleo_Geologia.pdf",
+    interactive: "mapa_5.3.html"
+  },
+  {
+    num: "5.4", title: "Mapa Geomorfológico",
+    desc: "9 unidades geomorfológicas: Pontões Capixabas e Mineiros, Médio Rio Doce, Tabuleiros Costeiros e outras.",
+    scale: "1:200.000", date: "Abr 2026",
+    category: "diagnostico",
+    color: "linear-gradient(135deg,#1A5C3A,#3A8C6A)",
+    icon: "🏔️",
+    file: "Mapa_5.4_BR259ES_Prospeccao_Espeleo_Geomorfologia.pdf",
+    interactive: "mapa_5.4.html"
+  },
+  {
+    num: "5.5", title: "Mapa de Declividade",
+    desc: "Classes de declividade de 0–3% (plano) a >75% (escarpado), derivadas do MDT ALOS/PALSAR 2011.",
+    scale: "1:200.000", date: "Abr 2026",
+    category: "diagnostico",
+    color: "linear-gradient(135deg,#2E6B1A,#C8A000)",
+    icon: "📐",
+    file: "Mapa_5.5_BR259ES_Prospeccao_Espeleo_Declividade.pdf",
+    interactive: "mapa_5.5.html"
+  },
+  {
+    num: "5.6", title: "Mapa Hipsométrico",
+    desc: "Modelo de elevação com cotas de 0 a 872 m, destacando o relevo dos Pontões no extremo oeste.",
+    scale: "1:200.000", date: "Abr 2026",
+    category: "diagnostico",
+    color: "linear-gradient(135deg,#2A5C1A,#8B5000)",
+    icon: "⛰️",
+    file: "Mapa_5.6_BR259ES_Prospeccao_Espeleo_Hipsometria.pdf"
+  },
+  {
+    num: "5.7", title: "Recursos Hídricos",
+    desc: "Rede hidrográfica densa (ANA 2024) com rios, córregos, áreas alagáveis e massas d'água ao longo da bacia.",
+    scale: "1:200.000", date: "Abr 2026",
+    category: "diagnostico",
+    color: "linear-gradient(135deg,#0A3D6B,#2A7EC0)",
+    icon: "💧",
+    file: "Mapa_5.7_BR259ES_Prospecao_Espeleo_Rec_Hidricos.pdf",
+    interactive: "mapa_5.7.html"
+  },
+  {
+    num: "5.8", title: "Mapa Pedológico",
+    desc: "10 unidades pedológicas: Cambissolos, Latossolos e Argissolos dominantes; áreas urbanas e corpos d'água.",
+    scale: "1:200.000", date: "Abr 2026",
+    category: "diagnostico",
+    color: "linear-gradient(135deg,#6B4A1A,#B87B30)",
+    icon: "🌱",
+    file: "Mapa_5.8_BR259ES_Prospeccao_Espeleo_Pedologia.pdf",
+    interactive: "mapa_5.8.html"
+  },
+  {
+    num: "5.9", title: "Uso e Ocupação do Solo",
+    desc: "Classificação MapBiomas Coleção 9 (2023): 13 classes de cobertura, predominância de pastagem e formação florestal.",
+    scale: "1:200.000", date: "Abr 2026",
+    category: "diagnostico",
+    color: "linear-gradient(135deg,#1A5C2A,#7AAA3A)",
+    icon: "🌿",
+    file: "Mapa_5.9_BR259ES_Prospeccao_Espeleo_Uso_Solo.pdf",
+    interactive: "mapa_5.9.html"
+  },
+  {
+    num: "5.10", title: "Potencial Revisado — Corredor",
+    desc: "Potencial espeleológico revisado ao longo do eixo viário (Revisado 01), escala de detalhe 1:130.000.",
+    scale: "1:130.000", date: "Abr 2026",
+    category: "resultado",
+    color: "linear-gradient(135deg,#6B0F0F,#E8750A)",
+    icon: "🔍",
+    file: "Mapa_5.10_BR259ES_Prospeccao_Espeleo_Potencial_Revisado.pdf",
+    interactive: "mapa_5.10.html"
+  },
+  {
+    num: "5.11", title: "Potencial Revisado — APE",
+    desc: "Mapa final do potencial na APE (250 m). Escala 1:20.000 em 9 folhas. Revisado 01 — base do campo.",
+    scale: "1:20.000", date: "Abr 2026",
+    category: "resultado",
+    color: "linear-gradient(135deg,#5A0000,#D02000)",
+    icon: "📍",
+    file: "Mapa_5.11_BR259ES_Prospeccao_Espeleo_Potencial_Revisado_APE.pdf",
+    interactive: "mapa_5.11.html"
+  },
+  {
+    num: "6.1", title: "Mapa de Esforço Prospectivo",
+    desc: "Rotas de caminhamento, pontos de controle e entrevistas ao longo da APE. Revisado 02. Escala 1:80.000.",
+    scale: "1:80.000", date: "Abr 2026",
+    category: "resultado",
+    color: "linear-gradient(135deg,#2A4A6B,#4A8AAB)",
+    icon: "🧭",
+    file: "Mapa_6.1_BR259ES_Prospeccao_Espeleo_Esforco_Prospectivo.pdf",
+    interactive: "mapa_6.1.html"
+  },
+  {
+    num: "6.2", title: "Mapa de Prospecção Espeleológica",
+    desc: "Resultado final da prospecção: cavidades, caminhamentos, pontos de controle e potencial revisado (Rev. 02).",
+    scale: "1:20.000", date: "Abr 2026",
+    category: "resultado",
+    color: "linear-gradient(135deg,#3A0A00,#8B2000)",
+    icon: "🗿",
+    file: "Mapa_6.2_BR259ES_Prospeccao_Espeleo_Prospeccao.pdf",
+    interactive: "mapa_6.2.html"
+  }
+];
+
+/* ── RENDER MAPS GRID ───────────────────────────────────────── */
+function renderMaps(filter) {
+  const grid = document.getElementById('maps-grid');
+  const filtered = filter === 'all' ? MAPS : MAPS.filter(m => m.category === filter);
+  grid.innerHTML = filtered.map(m => `
+    <div class="map-card" data-cat="${m.category}">
+      <div class="map-thumb" style="background:${m.color};">
+        <span style="position:relative;z-index:1;filter:drop-shadow(0 2px 4px rgba(0,0,0,.4));">${m.icon}</span>
+      </div>
+      <div class="map-card-body">
+        <div class="map-num">Mapa ${m.num}</div>
+        <div class="map-title">${m.title}</div>
+        <div class="map-desc">${m.desc}</div>
+        <div class="map-footer">
+          <span class="map-scale">Escala: ${m.scale}</span>
+          <div style="display:flex;gap:6px;">
+            ${m.interactive ? `<a class="map-link" href="${m.interactive}" style="background:#27AE60;">🗺 Interativo</a>` : ''}
+            <a class="map-link" href="${m.file}" target="_blank">
+              <svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0zm.5 11.5v1h-1v-1h1zm0-8v6.5h-1V3.5h1z"/></svg>
+              PDF
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+renderMaps('all');
+
+function filterMaps(cat, btn) {
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderMaps(cat);
+}
+
+/* ── MAP FULL (Tab 3) ───────────────────────────────────────── */
+let mapFullInit = false;
+const layers = {};
+let mapFullRef = null;
+
+function initMapFull() {
+  mapFullInit = true;
+  const map = L.map('map-full').setView([-19.66, -40.60], 9);
+  mapFullRef = map;
+
+  const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap', maxZoom: 18
+  }).addTo(map);
+
+  const sat = L.tileLayer(
+    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    { attribution: '© Esri', maxZoom: 19 }
+  );
+
+  L.control.layers(
+    { "OpenStreetMap": osm, "Satélite (Esri)": sat },
+    {}, { position: 'topright' }
+  ).addTo(map);
+
+  // Route
+  layers.route = L.polyline(ROUTE, { color: '#C0152A', weight: 4, opacity: .95 })
+    .bindPopup('<strong>BR-259/ES</strong><br>km 0,0 → km 106,3<br>Extensão: 106,3 km')
+    .addTo(map);
+
+  // APE band
+  layers.ape = L.polyline(ROUTE, { color: '#F07E24', weight: 20, opacity: .22 }).addTo(map);
+
+  // Study buffer circles
+  const bufferGroup = L.layerGroup();
+  [[ROUTE[0][0], ROUTE[0][1]], [ROUTE[ROUTE.length-1][0], ROUTE[ROUTE.length-1][1]]].forEach(c => {
+    L.circle(c, { radius: 10000, color: '#C0152A', weight: 1.2,
+                  fillColor: '#E87D3E', fillOpacity: .06, dashArray: '8,5' }).addTo(bufferGroup);
+  });
+  layers.buffer = bufferGroup.addTo(map);
+
+  // Caves
+  const caveGroup = L.layerGroup();
+  CAVES.forEach(c => {
+    const potColor = POTENTIAL_COLOR[c.potential] || '#888';
+    const icon = L.divIcon({
+      html: `<div style="
+        width:0; height:0;
+        border-left:9px solid transparent; border-right:9px solid transparent;
+        border-bottom:16px solid ${potColor};
+        filter:drop-shadow(0 2px 4px rgba(0,0,0,.5));
+      "></div>`,
+      className:'', iconAnchor:[9,16]
+    });
+    L.marker([c.lat, c.lng], { icon })
+      .bindPopup(`
+        <div style="font-family:inherit;min-width:180px;">
+          <strong style="font-size:14px;">${c.name}</strong><hr style="margin:6px 0;border:none;border-top:1px solid #ddd;">
+          <b>Potencial:</b> ${c.potential}<br>
+          <b>Rocha:</b> ${c.rock}<br>
+          <b>Posição:</b> ${c.km}
+        </div>`)
+      .addTo(caveGroup);
+  });
+  layers.caves = caveGroup.addTo(map);
+
+  // Cities
+  const cityGroup = L.layerGroup();
+  CITIES.forEach(c => {
+    const isKm = c.type === 'km';
+    const icon = L.divIcon({
+      html: `<div style="
+        width:${isKm?14:10}px; height:${isKm?14:10}px; border-radius:50%;
+        background:${isKm?'#0D2B55':'#1A4D8F'};
+        border:2px solid ${isKm?'#E8750A':'rgba(255,255,255,.9)'};
+        box-shadow:0 2px 5px rgba(0,0,0,.35);
+      "></div>`,
+      className:'', iconAnchor:[7,7]
+    });
+    L.marker([c.lat, c.lng], { icon })
+      .bindTooltip(c.label, { permanent: true, direction: 'top',
+        offset: [0,-10], className: 'leaflet-tooltip' })
+      .bindPopup(`<strong>${c.name}</strong>`)
+      .addTo(cityGroup);
+  });
+  layers.cities = cityGroup.addTo(map);
+
+  // km terminal markers
+  const kmGroup = L.layerGroup();
+  [
+    { lat: ROUTE[0][0],           lng: ROUTE[0][1],           label: "km 0,0" },
+    { lat: ROUTE[ROUTE.length-1][0], lng: ROUTE[ROUTE.length-1][1], label: "km 106,3" }
+  ].forEach(p => {
+    const icon = L.divIcon({
+      html: `<div style="
+        background:var(--navy,#0D2B55); color:#fff;
+        padding:3px 7px; border-radius:4px; font-size:11px; font-weight:700;
+        white-space:nowrap; box-shadow:0 2px 6px rgba(0,0,0,.4);
+        border:2px solid #E8750A;
+      ">${p.label}</div>`,
+      className:'', iconAnchor:[28,12]
+    });
+    L.marker([p.lat, p.lng], { icon }).addTo(kmGroup);
+  });
+  layers.km = kmGroup.addTo(map);
+
+  L.control.scale({ imperial: false, metric: true }).addTo(map);
+}
+
+function toggleLayer(name, visible) {
+  if (!layers[name] || !mapFullRef) return;
+  if (visible) layers[name].addTo(mapFullRef);
+  else layers[name].remove();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+# Dados brutos / shapefiles originais (97 MB — acima do recomendado pelo GitHub)
+# Os GeoJSONs derivados estão em data/ e já estão versionados.
+Dados_shapefiles.zip
+
+# Arquivos de sistema
+.DS_Store
+Thumbs.db
+*~
+
+# Editor
+.vscode/
+.idea/
+
+# Python
+__pycache__/
+*.pyc

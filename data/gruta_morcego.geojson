@@ -1,0 +1,8 @@
+{
+"type": "FeatureCollection",
+"name": "gruta_morcego",
+"crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:OGC:1.3:CRS84" } },
+"features": [
+{ "type": "Feature", "properties": { "Name": "Gruta do Morcego", "UTM_E": 347463.00004700001, "UTM_N": 7819315.0001400001, "Lat": -19.715791427, "Long": -40.455499471000003, "Descricao": "Ponto de referência da Gruta do Morcego, obtido em campo através de indicação de moradores locais", "Fonte": "PROSUL", "CREA": "065977-0", "CPF": "947.474.669-91" }, "geometry": { "type": "Point", "coordinates": [ -40.455499470999939, -19.715791426999942, 0.0 ] } }
+]
+}

@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mapa 3.1 — Localização BR-259/ES</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    :root {
+      --navy:   #0D2B55;
+      --red:    #C0152A;
+      --orange: #E8750A;
+      --bg:     #F0F2F5;
+      --panel:  rgba(255,255,255,0.97);
+      --border: #D5DCE8;
+      --text:   #1C2833;
+      --muted:  #6B7A8D;
+      --shadow: 0 2px 12px rgba(0,0,0,.18);
+
+      /* layer colors — matching PDF */
+      --c-br259:    #E0001A;
+      --c-variante: #E07020;
+      --c-federal:  #FF8080;
+      --c-estadual: #F0B050;
+      --c-hidro:    #6BAED6;
+      --c-agua:     #9ECAE1;
+      --c-buffer:   #CC2200;
+      --c-mun:      #555555;
+      --c-uf:       #333333;
+    }
+    *, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
+    body { font-family:'Segoe UI',system-ui,sans-serif; background:var(--bg); color:var(--text); height:100vh; display:flex; flex-direction:column; overflow:hidden; }
+
+    /* HEADER */
+    .hdr {
+      background:var(--navy); color:#fff;
+      display:flex; align-items:center; gap:12px;
+      padding:8px 16px; z-index:1000; flex-shrink:0;
+      box-shadow:0 2px 10px rgba(0,0,0,.3);
+    }
+    .hdr-back {
+      padding:5px 12px; background:rgba(255,255,255,.12);
+      border:1px solid rgba(255,255,255,.2); border-radius:4px;
+      color:rgba(255,255,255,.85); text-decoration:none;
+      font-size:12px; font-weight:600; letter-spacing:.4px;
+      transition:background .15s;
+    }
+    .hdr-back:hover { background:rgba(255,255,255,.22); }
+    .hdr-title { flex:1; }
+    .hdr-title h1 { font-size:15px; font-weight:700; }
+    .hdr-title p  { font-size:11px; opacity:.7; margin-top:1px; }
+    .hdr-badge {
+      font-size:11px; font-weight:800; letter-spacing:.8px;
+      padding:4px 10px; border-radius:3px; background:var(--red); color:#fff;
+    }
+    .hdr-scale {
+      font-size:11px; opacity:.65; white-space:nowrap;
+    }
+
+    /* MAP + SIDEBAR LAYOUT */
+    .body { flex:1; display:flex; overflow:hidden; position:relative; }
+    #map { flex:1; z-index:1; }
+
+    /* SIDEBAR */
+    .sidebar {
+      width:280px; flex-shrink:0;
+      background:var(--panel); border-left:1px solid var(--border);
+      display:flex; flex-direction:column;
+      box-shadow:-3px 0 12px rgba(0,0,0,.1);
+      z-index:500; overflow-y:auto;
+      transition:width .25s;
+    }
+    .sidebar.collapsed { width:0; overflow:hidden; }
+    .sidebar-toggle {
+      position:absolute; right:280px; top:50%;
+      transform:translateY(-50%);
+      z-index:600;
+      background:var(--panel); border:1px solid var(--border);
+      border-right:none; border-radius:6px 0 0 6px;
+      width:22px; height:48px; cursor:pointer;
+      display:flex; align-items:center; justify-content:center;
+      font-size:14px; color:var(--muted);
+      box-shadow:-2px 2px 6px rgba(0,0,0,.1);
+      transition:right .25s;
+    }
+    .sidebar-toggle.collapsed { right:0; }
+
+    /* SIDEBAR SECTIONS */
+    .sb-head {
+      background:var(--navy); color:#fff;
+      padding:11px 14px; font-size:12px; font-weight:700;
+      letter-spacing:.6px; text-transform:uppercase;
+      display:flex; align-items:center; justify-content:space-between;
+      flex-shrink:0;
+    }
+    .sb-section { padding:12px 14px; border-bottom:1px solid var(--border); }
+    .sb-section-title {
+      font-size:11px; font-weight:700; text-transform:uppercase;
+      letter-spacing:.6px; color:var(--muted); margin-bottom:8px;
+    }
+
+    /* LEGEND ITEMS */
+    .leg { display:flex; align-items:center; gap:8px; margin-bottom:7px; font-size:12px; }
+    .leg-sym { flex-shrink:0; width:28px; display:flex; align-items:center; justify-content:center; }
+    .leg-line { height:3px; width:100%; border-radius:2px; }
+    .leg-line-dash { height:2px; width:100%; background:repeating-linear-gradient(90deg,var(--c-buffer) 0 5px,transparent 5px 9px); }
+    .leg-box  { width:14px; height:10px; border-radius:2px; border:1px solid rgba(0,0,0,.2); }
+    .leg-dot  { width:10px; height:10px; border-radius:50%; }
+    .leg-tri  { width:0; height:0; border-left:7px solid transparent; border-right:7px solid transparent; border-bottom:12px solid; }
+    .leg-circle { width:12px; height:12px; border-radius:50%; border:2px solid; background:transparent; }
+    .leg-cross {
+      position:relative; width:12px; height:12px;
+      display:flex; align-items:center; justify-content:center;
+    }
+    .leg-cross::before, .leg-cross::after {
+      content:''; position:absolute;
+      background:var(--muted); border-radius:1px;
+    }
+    .leg-cross::before { width:2px; height:12px; }
+    .leg-cross::after  { width:12px; height:2px; }
+
+    /* LAYER TOGGLES */
+    .lyr-item {
+      display:flex; align-items:center; gap:8px;
+      padding:5px 0; cursor:pointer;
+      border-bottom:1px solid var(--border);
+    }
+    .lyr-item:last-child { border-bottom:none; }
+    .lyr-check { width:15px; height:15px; accent-color:var(--navy); cursor:pointer; flex-shrink:0; }
+    .lyr-label { font-size:12px; flex:1; }
+    .lyr-count { font-size:10px; color:var(--muted); background:var(--bg); padding:1px 5px; border-radius:8px; }
+
+    /* TITLE BLOCK */
+    .title-block { font-size:11px; line-height:1.7; color:var(--text); }
+    .title-block .tb-tema { font-size:13px; font-weight:800; color:var(--navy); text-align:center; margin-bottom:4px; }
+    .title-block .tb-row  { display:flex; justify-content:space-between; }
+    .title-block .tb-key  { color:var(--muted); font-size:10px; text-transform:uppercase; letter-spacing:.4px; }
+    .tb-sep { border:none; border-top:1px solid var(--border); margin:8px 0; }
+    .tb-sources { font-size:10px; color:var(--muted); line-height:1.6; }
+    .tb-crs { font-size:10px; color:var(--muted); margin-top:6px; line-height:1.5; }
+
+    /* COORDINATES BAR */
+    #coords-bar {
+      position:absolute; bottom:0; left:0;
+      background:rgba(13,43,85,.85); color:rgba(255,255,255,.85);
+      font-size:11px; font-family:monospace;
+      padding:3px 10px; z-index:800; border-radius:0 4px 0 0;
+    }
+
+    /* LEAFLET CUSTOMIZATION */
+    .leaflet-tooltip {
+      font-family:'Segoe UI',sans-serif; font-size:11px;
+      background:rgba(255,255,255,.95); border:1px solid var(--border);
+      border-radius:4px; padding:3px 7px; box-shadow:var(--shadow);
+      color:var(--text); font-weight:600;
+    }
+    .popup-content { font-family:'Segoe UI',sans-serif; font-size:12px; min-width:180px; }
+    .popup-title   { font-size:14px; font-weight:700; color:var(--navy); margin-bottom:6px; }
+    .popup-row     { display:flex; justify-content:space-between; gap:12px; margin-bottom:3px; }
+    .popup-key     { color:var(--muted); font-size:11px; }
+    .popup-val     { font-weight:600; font-size:11px; text-align:right; }
+    .popup-badge   { display:inline-block; padding:2px 8px; border-radius:10px; font-size:10px; font-weight:700; }
+    .badge-canie   { background:#1A4D8F; color:#fff; }
+    .badge-variante{ background:var(--c-variante); color:#fff; }
+    .badge-main    { background:var(--c-br259); color:#fff; }
+    hr.popup-hr    { border:none; border-top:1px solid var(--border); margin:6px 0; }
+
+    /* LOADING */
+    #loading {
+      position:absolute; inset:0; background:rgba(13,43,85,.7);
+      display:flex; flex-direction:column; align-items:center; justify-content:center;
+      z-index:999; color:#fff;
+    }
+    .spinner {
+      width:40px; height:40px; border:4px solid rgba(255,255,255,.3);
+      border-top-color:#fff; border-radius:50%;
+      animation:spin .8s linear infinite; margin-bottom:14px;
+    }
+    @keyframes spin { to { transform:rotate(360deg) } }
+
+    /* FEATURE COUNT BADGE */
+    #loaded-count {
+      position:absolute; top:8px; left:8px;
+      background:rgba(255,255,255,.92); border-radius:5px;
+      padding:6px 12px; font-size:11px; z-index:700;
+      box-shadow:var(--shadow); color:var(--text);
+      display:none; line-height:1.7;
+    }
+
+    /* RESPONSIVE */
+    @media (max-width:700px) {
+      .sidebar { width:100%; max-height:45vh; border-left:none; border-top:1px solid var(--border); }
+      .sidebar.collapsed { max-height:0; }
+      .sidebar-toggle { display:none; }
+      .body { flex-direction:column; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="hdr">
+  <a class="hdr-back" href="index.html">← Dashboard</a>
+  <div class="hdr-title">
+    <h1>Mapa 3.1 — Mapa de Localização</h1>
+    <p>BR-259/ES · Prospecção Espeleológica · DNIT / PROSUL · Abril 2026</p>
+  </div>
+  <span class="hdr-badge">DNIT</span>
+  <span class="hdr-scale">1:200.000 (ref.)</span>
+  <button id="sat-toggle" onclick="toggleBasemap()" style="
+    padding:5px 10px; background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.2);
+    border-radius:4px; color:rgba(255,255,255,.85); font-size:11px; cursor:pointer;">
+    🛰 Satélite
+  </button>
+</header>
+
+<!-- BODY: MAP + SIDEBAR -->
+<div class="body" id="body">
+  <div id="loading">
+    <div class="spinner"></div>
+    <span>Carregando dados GeoJSON…</span>
+  </div>
+  <div id="map"></div>
+  <div id="loaded-count"></div>
+  <div id="coords-bar">—</div>
+
+  <!-- SIDEBAR TOGGLE -->
+  <button class="sidebar-toggle" id="sb-toggle" onclick="toggleSidebar()" title="Mostrar/ocultar painel">◀</button>
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+
+    <!-- LEGEND -->
+    <div class="sb-head">Legenda</div>
+    <div class="sb-section">
+      <div class="sb-section-title">Elementos Cartográficos</div>
+
+      <div class="leg">
+        <div class="leg-sym"><div style="border-bottom-color:#D4A017" class="leg-tri"></div></div>
+        Cavidades naturais
+      </div>
+      <div class="leg">
+        <div class="leg-sym"><div class="leg-circle" style="border-color:var(--navy)"></div></div>
+        Km Inicial/Final
+      </div>
+      <div class="leg">
+        <div class="leg-sym"><div class="leg-cross"></div></div>
+        Sedes municipais
+      </div>
+      <div class="leg">
+        <div class="leg-sym"><div class="leg-line" style="background:var(--c-br259)"></div></div>
+        BR-259/ES (Eixo Principal)
+      </div>
+      <div class="leg">
+        <div class="leg-sym"><div class="leg-line" style="background:var(--c-variante); height:2px; border-top:2px dashed var(--c-variante);"></div></div>
+        BR-259/ES (Variantes)
+      </div>
+      <div class="leg">
+        <div class="leg-sym"><div class="leg-line" style="background:var(--c-estadual)"></div></div>
+        Rodovia Estadual
+      </div>
+      <div class="leg">
+        <div class="leg-sym"><div class="leg-line" style="background:var(--c-federal)"></div></div>
+        Rodovia Federal
+      </div>
+      <div class="leg">
+        <div class="leg-sym"><div class="leg-line" style="background:var(--c-hidro)"></div></div>
+        Hidrografia
+      </div>
+      <div class="leg">
+        <div class="leg-sym"><div class="leg-box" style="background:var(--c-agua)"></div></div>
+        Massa d'água
+      </div>
+      <div class="leg">
+        <div class="leg-sym"><div class="leg-line-dash"></div></div>
+        Raio de 10 km (área de estudo)
+      </div>
+      <div class="leg">
+        <div class="leg-sym"><div class="leg-line" style="background:var(--c-mun); height:1px; border-top:1px dashed var(--c-mun)"></div></div>
+        Limite municipal
+      </div>
+      <div class="leg">
+        <div class="leg-sym"><div class="leg-line" style="background:var(--c-uf)"></div></div>
+        Limite estadual (ES/MG)
+      </div>
+    </div>
+
+    <!-- LAYER CONTROLS -->
+    <div class="sb-section">
+      <div class="sb-section-title">Controle de Camadas</div>
+      <div id="layer-list"></div>
+    </div>
+
+    <!-- TITLE BLOCK -->
+    <div class="sb-section" style="flex:1;">
+      <div class="title-block">
+        <div class="tb-tema">MAPA DE LOCALIZAÇÃO</div>
+        <div style="text-align:center;font-weight:700;font-size:12px;margin-bottom:8px;">BR-259/ES</div>
+        <hr class="tb-sep">
+        <div class="tb-row"><span class="tb-key">Estudo</span><span>Prospecção Espeleológica</span></div>
+        <div class="tb-row"><span class="tb-key">Folha</span><span>01</span></div>
+        <div class="tb-row"><span class="tb-key">Revisão</span><span>00</span></div>
+        <div class="tb-row"><span class="tb-key">Data</span><span>Abril 2026</span></div>
+        <div class="tb-row"><span class="tb-key">Escala ref.</span><span>1:200.000</span></div>
+        <div class="tb-row"><span class="tb-key">Responsável</span><span>M.P.R.</span></div>
+        <hr class="tb-sep">
+        <div class="tb-sources">
+          <strong>Base Cartográfica:</strong><br>
+          IBGE, DSG, DNIT, ANAC — Mapeamento Sistemático e Base Vetorial Contínua, 2023<br>
+          ANA — Recursos Hídricos, 2024<br>
+          IEMA — Cartografia do Espírito Santo<br>
+          ICMBio / CECAV / CANIE, 2025
+        </div>
+        <div class="tb-crs">
+          <strong>Sistema de Referência:</strong><br>
+          Universal Transversa de Mercator – UTM<br>
+          Datum Horizontal: SIRGAS 2000 / Fuso UTM 24S
+        </div>
+      </div>
+    </div>
+
+  </aside>
+</div>
+
+<script>
+/* ── LAYER REGISTRY ─────────────────────────────────────────── */
+const LAYERS = [
+  { id:'uf',         label:'Limites Estaduais (ES/MG)',  file:'data/uf.geojson',          on:true,  z:1  },
+  { id:'municipios', label:'Limites Municipais',         file:'data/municipios.geojson',  on:true,  z:2  },
+  { id:'buffer10',   label:'Área de Estudo (10 km)',     file:'data/buffer10km.geojson',  on:true,  z:3  },
+  { id:'massa',      label:'Massa d\'água',              file:'data/massa_dagua.geojson', on:true,  z:4  },
+  { id:'hidro',      label:'Hidrografia',                file:'data/hidrografia.geojson', on:true,  z:5  },
+  { id:'rodovias',   label:'Rodovias',                   file:'data/rodovias.geojson',    on:true,  z:6  },
+  { id:'eixo',       label:'BR-259/ES (Eixo + Variantes)',file:'data/eixo.geojson',       on:true,  z:7  },
+  { id:'km',         label:'Marcadores de km',           file:'data/km.geojson',          on:true,  z:8  },
+  { id:'cavidades',  label:'Cavidades Naturais',         file:'data/cavidades.geojson',   on:true,  z:9  },
+  { id:'morcego',    label:'Gruta do Morcego',           file:'data/gruta_morcego.geojson',on:true, z:10 },
+];
+
+/* ── MAP INIT ───────────────────────────────────────────────── */
+const map = L.map('map', { zoomControl:true, attributionControl:true })
+  .setView([-19.62, -40.71], 10);
+
+// Basemaps
+const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+  { attribution:'© OpenStreetMap', maxZoom:19 }).addTo(map);
+
+const sat = L.tileLayer(
+  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+  { attribution:'© Esri', maxZoom:19 });
+
+let useSat = false;
+function toggleBasemap() {
+  useSat = !useSat;
+  if (useSat) { osm.remove(); sat.addTo(map).bringToBack(); document.getElementById('sat-toggle').textContent = '🗺 OSM'; }
+  else        { sat.remove(); osm.addTo(map).bringToBack(); document.getElementById('sat-toggle').textContent = '🛰 Satélite'; }
+}
+
+L.control.scale({ imperial:false, metric:true, position:'bottomright' }).addTo(map);
+
+// Coord display
+map.on('mousemove', e => {
+  document.getElementById('coords-bar').textContent =
+    `Lat: ${e.latlng.lat.toFixed(5)}  Lon: ${e.latlng.lng.toFixed(5)}`;
+});
+
+/* ── STYLE FUNCTIONS ────────────────────────────────────────── */
+function styleUF()    { return { color:'#333', weight:1.5, fill:false, opacity:.8 }; }
+function styleMun()   { return { color:'#555', weight:.8, dashArray:'4,3', fill:false, opacity:.7 }; }
+function styleBuffer(){ return { color:'#CC2200', weight:1.8, dashArray:'8,5', fillColor:'#E87A3E', fillOpacity:.06 }; }
+function styleMassa() { return { color:'#4A90D9', weight:.5, fillColor:'#9ECAE1', fillOpacity:.75 }; }
+function styleHidro() { return { color:'#6BAED6', weight:1, opacity:.8 }; }
+
+function styleEixo(feat) {
+  const layer = feat.properties.Layer || '';
+  if (layer === 'EIXO PRINCIPAL') {
+    return { color:'#E0001A', weight:3.5, opacity:1, lineCap:'round', lineJoin:'round' };
+  }
+  return { color:'#E07020', weight:2, opacity:.9, dashArray:'6,4' };
+}
+
+function styleRodovia(feat) {
+  const vl_br = feat.properties.vl_br;
+  if (vl_br === '259') return { color:'#E0001A', weight:1, opacity:.5 }; // already in eixo
+  if (['101','474','262','356','381'].includes(vl_br))
+    return { color:'#FF8080', weight:1.5, opacity:.9 };
+  return { color:'#F0B050', weight:1, opacity:.8 };
+}
+
+/* ── POPUP BUILDERS ─────────────────────────────────────────── */
+function popupEixo(p) {
+  const isMain = (p.Layer || '').includes('EIXO');
+  return `<div class="popup-content">
+    <div class="popup-title">${p.Desc_ || 'BR-259/ES'}</div>
+    <hr class="popup-hr">
+    <div class="popup-row"><span class="popup-key">Tipo</span>
+      <span class="popup-val"><span class="popup-badge ${isMain?'badge-main':'badge-variante'}">${p.Layer}</span></span></div>
+    <div class="popup-row"><span class="popup-key">Extensão</span>
+      <span class="popup-val">${p.Comp ? p.Comp.toFixed(2)+' km' : '—'}</span></div>
+    <div class="popup-row"><span class="popup-key">Fonte</span>
+      <span class="popup-val">${p.Fonte || '—'}</span></div>
+    <div class="popup-row"><span class="popup-key">Referência SNV</span>
+      <span class="popup-val" style="font-size:10px;">${p.Obs || '—'}</span></div>
+  </div>`;
+}
+
+function popupCavidade(p) {
+  return `<div class="popup-content">
+    <div class="popup-title">⬆ ${p.NOME || 'Cavidade'}</div>
+    <hr class="popup-hr">
+    <div class="popup-row"><span class="popup-key">Município</span><span class="popup-val">${p.MUNICIPIO}</span></div>
+    <div class="popup-row"><span class="popup-key">Estado</span><span class="popup-val">${p.ESTADO}</span></div>
+    <div class="popup-row"><span class="popup-key">CANIE</span>
+      <span class="popup-val"><span class="popup-badge badge-canie">${p.NUM_CANIE}</span></span></div>
+    <div class="popup-row"><span class="popup-key">Validação</span><span class="popup-val">${p.NVL_VALIDA}</span></div>
+    <div class="popup-row"><span class="popup-key">Latitude</span><span class="popup-val">${p.LATITUDE}°</span></div>
+    <div class="popup-row"><span class="popup-key">Longitude</span><span class="popup-val">${p.LONGITUDE}°</span></div>
+  </div>`;
+}
+
+function popupMorcego(p) {
+  return `<div class="popup-content">
+    <div class="popup-title">⬆ ${p.Name}</div>
+    <hr class="popup-hr">
+    <div class="popup-row"><span class="popup-key">Fonte</span><span class="popup-val">${p.Fonte}</span></div>
+    <div class="popup-row"><span class="popup-key">Lat</span><span class="popup-val">${p.Lat?.toFixed(6)}°</span></div>
+    <div class="popup-row"><span class="popup-key">Long</span><span class="popup-val">${p.Long?.toFixed(6)}°</span></div>
+    <div class="popup-row"><span class="popup-key">UTM E</span><span class="popup-val">${p.UTM_E?.toFixed(0)} m</span></div>
+    <div class="popup-row"><span class="popup-key">UTM N</span><span class="popup-val">${p.UTM_N?.toFixed(0)} m</span></div>
+    <div style="margin-top:6px;font-size:11px;color:#666;line-height:1.5;">${p.Descricao}</div>
+  </div>`;
+}
+
+function popupMunicipio(p) {
+  return `<div class="popup-content">
+    <div class="popup-title">${p.NM_MUN} — ${p.SIGLA_UF}</div>
+    <hr class="popup-hr">
+    <div class="popup-row"><span class="popup-key">Área</span><span class="popup-val">${p.AREA_KM2?.toFixed(1)} km²</span></div>
+    <div class="popup-row"><span class="popup-key">Código IBGE</span><span class="popup-val">${p.CD_MUN}</span></div>
+  </div>`;
+}
+
+function popupRodovia(p) {
+  return `<div class="popup-content">
+    <div class="popup-title">BR-${p.vl_br} · ${p.sg_uf}</div>
+    <hr class="popup-hr">
+    <div class="popup-row"><span class="popup-key">Segmento</span>
+      <span class="popup-val">${p.vl_km_inic?.toFixed(1)} – ${p.vl_km_fina?.toFixed(1)} km</span></div>
+    <div class="popup-row"><span class="popup-key">Tipo</span><span class="popup-val">${p.nm_tipo_tr}</span></div>
+    <div class="popup-row"><span class="popup-key">Extensão</span><span class="popup-val">${p.vl_extensa?.toFixed(2)} km</span></div>
+    <div class="popup-row"><span class="popup-key">Superfície</span><span class="popup-val">${p.ds_superfi||'—'}</span></div>
+  </div>`;
+}
+
+/* ── ICON HELPERS ───────────────────────────────────────────── */
+function caveIcon(color='#D4A017') {
+  return L.divIcon({
+    html: `<svg width="18" height="18" viewBox="0 0 18 18">
+      <polygon points="9,1 17,17 1,17" fill="${color}" stroke="#fff" stroke-width="1.5"/>
+    </svg>`,
+    className:'', iconAnchor:[9,17], iconSize:[18,18]
+  });
+}
+
+function kmIcon(label, isTerminal=false) {
+  if (isTerminal) {
+    return L.divIcon({
+      html:`<div style="
+        background:#0D2B55;color:#fff;
+        padding:3px 7px;border-radius:4px;font-size:11px;font-weight:800;
+        white-space:nowrap;box-shadow:0 2px 5px rgba(0,0,0,.4);
+        border:2px solid #E8750A;">km ${label}</div>`,
+      className:'', iconAnchor:[28,12]
+    });
+  }
+  return L.divIcon({
+    html:`<div style="
+      width:8px;height:8px;border-radius:50%;
+      background:#fff;border:2px solid #E0001A;
+      box-shadow:0 1px 3px rgba(0,0,0,.3);">
+    </div>`,
+    className:'', iconAnchor:[4,4]
+  });
+}
+
+function sedeIcon() {
+  return L.divIcon({
+    html:`<svg width="14" height="14" viewBox="0 0 14 14">
+      <rect x="0" y="6" width="14" height="2" fill="#555"/>
+      <rect x="6" y="0" width="2" height="14" fill="#555"/>
+      <rect x="2" y="2" width="10" height="10" fill="none" stroke="#555" stroke-width="1.2"/>
+    </svg>`,
+    className:'', iconAnchor:[7,7]
+  });
+}
+
+/* ── PARSE KM VALUE ─────────────────────────────────────────── */
+function parseKm(str) {
+  if (!str) return null;
+  return parseFloat(str.toString().replace(',','.'));
+}
+
+/* ── LAYER STATE ────────────────────────────────────────────── */
+const loadedLayers = {};
+
+/* ── RENDER LAYER ───────────────────────────────────────────── */
+function addLayer(cfg, geojson) {
+  let layer;
+  switch (cfg.id) {
+
+    case 'uf':
+      layer = L.geoJSON(geojson, { style:styleUF,
+        onEachFeature:(f,l) => l.bindPopup(`<b>${f.properties.NM_UF||f.properties.SIGLA_UF}</b>`)
+      });
+      break;
+
+    case 'municipios':
+      layer = L.layerGroup();
+      const munGeo = L.geoJSON(geojson, { style:styleMun,
+        onEachFeature:(f,l) => {
+          l.bindPopup(popupMunicipio(f.properties));
+          // Label at centroid
+          const c = l.getBounds().getCenter();
+          const lbl = L.marker(c, { icon: L.divIcon({
+            html:`<div style="font-size:10px;font-weight:700;color:#333;
+              white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff;"
+            >${f.properties.NM_MUN}</div>`,
+            className:'', iconAnchor:[0,0]
+          }), interactive:false });
+          layer.addLayer(lbl);
+        }
+      });
+      layer.addLayer(munGeo);
+      // Sede markers
+      const sedeKnown = {
+        'São Roque do Canaã': [-19.7297, -40.6197],
+        'Colatina':           [-19.5400, -40.6310],
+        'Marilândia':         [-19.4339, -40.5488],
+        'Baixo Guandu':       [-19.5194, -41.0124],
+        'João Neiva':         [-19.7549, -40.3939],
+        'Aimorés':            [-19.4966, -41.0741],
+        'Itaguaçu':           [-19.7999, -40.8586],
+        'Ibiraçu':            [-19.8331, -40.3870],
+        'Aracruz':            [-19.8185, -40.2741],
+        'Linhares':           [-19.3914, -40.0656],
+        'Itueta':             [-19.4029, -41.3289],
+      };
+      geojson.features.forEach(f => {
+        const nm = f.properties.NM_MUN;
+        const coord = sedeKnown[nm];
+        if (coord) {
+          const m = L.marker(coord, { icon:sedeIcon() })
+            .bindTooltip(nm, { direction:'top', offset:[0,-8] });
+          layer.addLayer(m);
+        }
+      });
+      break;
+
+    case 'buffer10':
+      layer = L.geoJSON(geojson, { style:styleBuffer });
+      break;
+
+    case 'massa':
+      layer = L.geoJSON(geojson, { style:styleMassa });
+      break;
+
+    case 'hidro':
+      layer = L.geoJSON(geojson, { style:styleHidro });
+      break;
+
+    case 'rodovias':
+      layer = L.geoJSON(geojson, {
+        style:styleRodovia,
+        filter: f => f.properties.vl_br !== '259', // exclude BR-259 (use eixo)
+        onEachFeature:(f,l) => {
+          if (f.properties.vl_br) l.bindPopup(popupRodovia(f.properties));
+        }
+      });
+      break;
+
+    case 'eixo':
+      layer = L.geoJSON(geojson, {
+        style:styleEixo,
+        onEachFeature:(f,l) => {
+          l.bindPopup(popupEixo(f.properties));
+          const isMain = (f.properties.Layer||'').includes('EIXO');
+          if (isMain) l.bindTooltip('BR-259/ES — Eixo Principal', { sticky:true, direction:'top' });
+          else l.bindTooltip(`BR-259/ES — ${f.properties.Layer}`, { sticky:true, direction:'top' });
+        }
+      });
+      break;
+
+    case 'km':
+      layer = L.layerGroup();
+      geojson.features.forEach(f => {
+        const km = parseKm(f.properties.Km);
+        if (km === null) return;
+        const coord = f.geometry.coordinates;
+        const latLng = [coord[1], coord[0]];
+        const isTerminal = (km === 0.0 || km >= 106.2);
+        const isMajor = isTerminal || (km % 10 < 0.5 || km % 10 > 9.5);
+        const marker = L.marker(latLng, { icon: kmIcon(km.toFixed(1), isTerminal) })
+          .bindPopup(`<b>km ${f.properties.Km}</b><br><small>Lat: ${coord[1].toFixed(5)}<br>Lon: ${coord[0].toFixed(5)}</small>`);
+        if (isMajor && !isTerminal) {
+          marker.bindTooltip(`km ${km.toFixed(0)}`, { permanent:true, direction:'right', offset:[6,0] });
+        }
+        layer.addLayer(marker);
+      });
+      break;
+
+    case 'cavidades':
+      layer = L.geoJSON(geojson, {
+        pointToLayer: (f,ll) => L.marker(ll, { icon:caveIcon('#D4A017'), zIndexOffset:1000 }),
+        onEachFeature:(f,l) => {
+          l.bindPopup(popupCavidade(f.properties));
+          l.bindTooltip(f.properties.NOME, { direction:'top', offset:[0,-18] });
+        }
+      });
+      break;
+
+    case 'morcego':
+      layer = L.geoJSON(geojson, {
+        pointToLayer:(f,ll) => L.marker(ll, { icon:caveIcon('#FF8C00'), zIndexOffset:1000 }),
+        onEachFeature:(f,l) => {
+          l.bindPopup(popupMorcego(f.properties));
+          l.bindTooltip(f.properties.Name, { direction:'top', offset:[0,-18] });
+        }
+      });
+      break;
+
+    default:
+      layer = L.geoJSON(geojson);
+  }
+
+  loadedLayers[cfg.id] = layer;
+  if (cfg.on) layer.addTo(map);
+}
+
+/* ── SIDEBAR LAYER CONTROLS ─────────────────────────────────── */
+function buildLayerControls() {
+  const list = document.getElementById('layer-list');
+  LAYERS.slice().reverse().forEach(cfg => {
+    const div = document.createElement('label');
+    div.className = 'lyr-item';
+    div.innerHTML = `<input type="checkbox" class="lyr-check" id="chk-${cfg.id}" ${cfg.on?'checked':''}/>
+      <span class="lyr-label">${cfg.label}</span>`;
+    div.querySelector('input').addEventListener('change', e => {
+      const ly = loadedLayers[cfg.id];
+      if (!ly) return;
+      if (e.target.checked) ly.addTo(map);
+      else ly.remove();
+    });
+    list.appendChild(div);
+  });
+}
+
+/* ── LOAD ALL LAYERS ────────────────────────────────────────── */
+function updateCount() {
+  const total = Object.keys(loadedLayers).length;
+  const el = document.getElementById('loaded-count');
+  el.style.display = 'block';
+  el.innerHTML = LAYERS.map(l =>
+    `<span style="color:${loadedLayers[l.id]?'#27AE60':'#E74C3C'};margin-right:8px;">
+      ${loadedLayers[l.id]?'✓':'○'} ${l.label}
+    </span>`
+  ).join('<br>');
+  if (total >= LAYERS.length) {
+    setTimeout(() => el.style.display='none', 3000);
+  }
+}
+
+async function loadAll() {
+  const loading = document.getElementById('loading');
+  buildLayerControls();
+
+  for (const cfg of LAYERS) {
+    try {
+      const r = await fetch(cfg.file);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const gj = await r.json();
+      addLayer(cfg, gj);
+    } catch(e) {
+      console.warn(`Erro ao carregar ${cfg.file}:`, e);
+    }
+  }
+
+  loading.style.display = 'none';
+  updateCount();
+
+  // Fit to buffer extent
+  if (loadedLayers.buffer10) {
+    try { map.fitBounds(loadedLayers.buffer10.getBounds().pad(.05)); } catch(_){}
+  }
+}
+
+/* ── SIDEBAR TOGGLE ─────────────────────────────────────────── */
+const sbToggleBtn = document.getElementById('sb-toggle');
+function toggleSidebar() {
+  const sb = document.getElementById('sidebar');
+  sb.classList.toggle('collapsed');
+  const collapsed = sb.classList.contains('collapsed');
+  sbToggleBtn.textContent = collapsed ? '▶' : '◀';
+  sbToggleBtn.classList.toggle('collapsed', collapsed);
+  sbToggleBtn.style.right = collapsed ? '0' : '280px';
+  setTimeout(() => map.invalidateSize(), 280);
+}
+
+loadAll();
+</script>
+</body>
+</html>

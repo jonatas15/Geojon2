@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mapa 5.10 — Mapa de Potencial Espeleológico Revisado</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <link rel="stylesheet" href="css/mapa.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+<div id="app"></div>
+<script src="js/mapa-lib.js"></script>
+<script>
+initMapa({
+  numero:"5.10",
+  titulo:"Mapa de Potencial Espeleológico Revisado",
+  escala:"1:130.000",
+  revisao:"00",
+  folha:"01",
+  pdfFile:"Mapa_5.10_BR259ES_Prospeccao_Espeleo_Potencial_Revisado.pdf",
+  mainLayer:"potencial_rev",
+  layers:[
+  {
+  id:"uf",
+  on:true
+},
+  {
+  id:"municipios",
+  on:true
+},
+  {
+  id:"potencial_rev",
+  on:true
+},
+  {
+  id:"ape",
+  on:true
+},
+  {
+  id:"massa",
+  on:true
+},
+  {
+  id:"hidro",
+  on:false
+},
+  {
+  id:"eixo",
+  on:true
+},
+  {
+  id:"km",
+  on:true
+},
+  {
+  id:"cavidades",
+  on:true
+},
+  {
+  id:"morcego",
+  on:true
+}
+]
+});
+</script>
+</body>
+</html>

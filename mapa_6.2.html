@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mapa 6.2 — Mapa de Prospecção Espeleológica</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <link rel="stylesheet" href="css/mapa.css"/>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+<div id="app"></div>
+<script src="js/mapa-lib.js"></script>
+<script>
+initMapa({
+  numero:"6.2",
+  titulo:"Mapa de Prospecção Espeleológica",
+  escala:"1:20.000",
+  revisao:"01",
+  folha:"1/9",
+  pdfFile:"Mapa_6.2_BR259ES_Prospeccao_Espeleo_Prospeccao.pdf",
+  mainLayer:"potencial_rev02",
+  view:[
+  -19.62,
+  -40.71,
+  12
+],
+  layers:[
+  {
+  id:"uf",
+  on:true
+},
+  {
+  id:"municipios",
+  on:true
+},
+  {
+  id:"potencial_rev02",
+  on:true
+},
+  {
+  id:"faixadominio",
+  on:true
+},
+  {
+  id:"ape",
+  on:true
+},
+  {
+  id:"massa",
+  on:true
+},
+  {
+  id:"hidro",
+  on:true
+},
+  {
+  id:"eixo",
+  on:true
+},
+  {
+  id:"km",
+  on:true
+},
+  {
+  id:"caminhamento",
+  on:true
+},
+  {
+  id:"entrevistas",
+  on:true
+},
+  {
+  id:"pontos",
+  on:true
+},
+  {
+  id:"cavidades",
+  on:true
+},
+  {
+  id:"morcego",
+  on:true
+}
+]
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+"type": "FeatureCollection",
+"name": "Cavidades_naturais",
+"crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:OGC:1.3:CRS84" } },
+"features": [
+{ "type": "Feature", "properties": { "NUM_CANIE": "015763.00015.32.01506", "NOME": "Gruta Casa Branca", "ESTADO": "Espírito Santo", "MUNICIPIO": "Colatina", "LONGITUDE": "-40.855711", "LATITUDE": "-19.608547", "NVL_VALIDA": "Nível 1", "Fonte": "CECAV 2025" }, "geometry": { "type": "Point", "coordinates": [ -40.855711, -19.608547 ] } },
+{ "type": "Feature", "properties": { "NUM_CANIE": "024864.00001.32.03130", "NOME": "Abrigo C2", "ESTADO": "Espírito Santo", "MUNICIPIO": "João Neiva", "LONGITUDE": "-40.397093", "LATITUDE": "-19.780548", "NVL_VALIDA": "Nível 1", "Fonte": "CECAV 2025" }, "geometry": { "type": "Point", "coordinates": [ -40.397093, -19.780548 ] } }
+]
+}
